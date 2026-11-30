@@ -1,6 +1,6 @@
 # gha-cost
 
-A Claude Code skill that cuts a GitHub Actions bill. It measures billed minutes the way GitHub counts them, then applies fixes in order.
+An agent skill that cuts a GitHub Actions bill. It measures billed minutes the way GitHub counts them, then applies fixes in order.
 
 ```bash
 npx skills add ravsau/gha-cost
