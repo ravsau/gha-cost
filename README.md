@@ -8,6 +8,8 @@ npx skills add ravsau/gha-cost
 
 Then ask: `optimize my GitHub Actions cost for owner/repo since 2026-11-01`.
 
+You need the [gh CLI](https://cli.github.com), signed in with `gh auth login`. The skill reads your runs through it.
+
 ## Why I built it
 
 My Actions usage went from 132 minutes in October 2026 to 2,532 minutes in November. Coding agents were pushing many small commits, mostly to five private repos, and each push started a workflow.
