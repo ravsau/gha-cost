@@ -27,13 +27,15 @@ Three more that surprised me: the 1-core runner (`ubuntu-slim`) costs a third of
 
 ## What it did on my repos
 
-Measured with the included `measure.py` and the GitHub billing API, November 2026.
+Measured with the included `measure.py` and the GitHub billing API, November–December 2026.
 
 | Fix | Before | After | Status |
 |---|---|---|---|
 | Three check jobs merged into one | 6 billed min per check run | 4 | Measured on 4 runs |
 | Faster build and smoke steps, same job count | 6.19 min per run | 6.00 | Measured: almost nothing |
 | Path filters and schedule trims on three static sites | 689 min | 584 min | Projected |
+| `ubuntu-slim` on four static S3+CloudFront deploys | $0.006–$0.012/run | $0.002–$0.006/run | Measured live (-50% to -67% per run) |
+| Skip duplicate check on merge via `HEAD^{tree}` marker | 4 min check re-run on merge | 0s check + 1 min slim plan | Measured live (saves 4 min per clean merge) |
 
 Real monthly numbers after a full week of runs.
 
