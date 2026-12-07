@@ -35,7 +35,7 @@ Each fix names the `measure.py` column that tells you whether it applies. Source
 | Batch pushes **[measured]** | "pushes within 5 min" is high. Coding agents and bots that commit one change at a time are the usual cause. | Merge locally and push once per batch. |
 | Skip runs for commits that cannot change the build **[docs]** | Commits touch only logs, notes, screenshots or agent state files. | Put `[skip ci]` in the commit message. Also accepted: `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`. Works for `push` and `pull_request` only. ([skip runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)) |
 | Path filters **[measured]** | The build does not read every folder. | `paths` or `paths-ignore` on the trigger. For a required check, use a job-level `if:` instead: a skipped job reports "Success", a skipped workflow stays "Pending". |
-| Do not test the same commit twice **[measured]** | "commits ran on both pull_request and push" is above zero, or every branch push also has an open PR. | Limit `on: push` to the default branch. Run full checks on the PR; on the push, build and deploy only. |
+| Do not test the same commit twice **[measured]** | "commits ran on both pull_request and push" is above zero, or every merged PR re-runs the full check job on `main`. | Limit `on: push` to the default branch. After all tests pass on a `pull_request`, upload build artifacts (1-day retention) plus a tiny `checked-tree-<HEAD^{tree}>` marker. On `push` to `main`, a 1-min `ubuntu-slim` plan job checks whether a successful `pull_request` run already stamped that exact `HEAD^{tree}` with live artifacts; if yes, skip the check job and deploy those artifacts via `actions/download-artifact@v4` (`run-id` + `github-token`). Any diff or missing artifact falls back to a full check. |
 | Cancel superseded PR runs **[measured]** | "failed or cancelled" is low but PRs get several pushes. | `concurrency` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. |
 | Skip draft PRs **[docs]** | Drafts get pushed to often. | `if: github.event.pull_request.draft == false` on the job. |
 | Trim schedules **[measured]** | Any `cron`. Twice daily is 60 runs a month before a single push. | Run less often, or exit in the first step when the input has not changed. |
@@ -70,7 +70,7 @@ Prices per minute from GitHub's [price table](https://docs.github.com/en/billing
 
 | Fix | When it applies | How |
 |---|---|---|
-| 1-core runner **[docs, untested by the author]** | "fits 1-core runner" is high and the job needs no Docker. It is a third of the price, so it wins unless the job gets more than 3x slower. | `runs-on: ubuntu-slim`. 1 CPU, 5 GB RAM, runs in a container, 15-minute job limit. Try it on one workflow and compare billed cost before rolling out. ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) |
+| 1-core runner **[measured]** | "fits 1-core runner" is high and the job needs no Docker or preinstalled Chrome. At $0.002/min (a third of `ubuntu-latest`), it stretches the $12 Free tier from 2,000 to 6,000 minutes and wins unless the job gets more than 3x slower. | `runs-on: ubuntu-slim`. 1 CPU, 5 GB RAM, container runner, 15-minute job limit. Preinstalled: Node, Python, AWS CLI, git, bash; minimal container may lack `zip` (use `python3 -m zipfile`). Test on one workflow and compare billed cost before rolling out. ([runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)) |
 | arm64 runner **[docs]** | Nothing in the job is x64-only. | Use GitHub's Linux arm64 runner label. About 17% cheaper per minute. |
 | Keep work off macOS and Windows **[docs]** | Any job on those runners that could run on Linux. | macOS costs about 10x Linux. Move it to Linux or to a nightly run. |
 | Leave Actions for the simplest deploys **[docs]** | A static site whose "deploy" is a file sync. | Deploy from the machine that already built it, or use the host's own build. Zero Actions minutes. |
@@ -108,7 +108,7 @@ Floor for a workflow = runs × the whole minutes needed for checkout, install an
 
 ## What the fixes did on the author's repos
 
-Measured with `measure.py` and the GitHub billing API in November 2026, on five private repos.
+Measured with `measure.py` and the GitHub billing API in November and December 2026, on private repos.
 
 | Fix | Before | After | Status |
 |---|---|---|---|
@@ -117,5 +117,7 @@ Measured with `measure.py` and the GitHub billing API in November 2026, on five 
 | Faster build and smoke steps, same job count (static tool site) | 6.19 min per run | 6.00 | Measured: almost nothing |
 | Path filters and schedule trims (three static sites) | 689 min | 584 min | Projected |
 | One-minute deploy, 108 runs | 108 min | 108 min | At the floor; only fewer runs or a cheaper runner help |
+| `ubuntu-slim` on 4 static S3+CloudFront deploys (Astro, Python, Bash) | $0.006–$0.012/run (`ubuntu-latest`) | $0.002–$0.006/run (26–121s) | Measured live on 4 repos (-50% to -67% per run) |
+| Skip duplicate check on merge via `HEAD^{tree}` marker (Vite + Python app) | 4 min check (`$0.024`) re-run on merge | 0s check (skipped) + 1 min `ubuntu-slim` plan (`$0.002`) | Measured live on merge (saves 4 min / $0.022 per clean merge) |
 
 The lesson in the third row is the reason for the order above: making steps faster without crossing a minute boundary saves nothing.
